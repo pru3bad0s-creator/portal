@@ -26,37 +26,47 @@ function decodeHtml(value) {
 }
 
 async function searchWeb(query) {
-  const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
+  const endpoint = 'https://www.google.com/search?gbv=1&q=' + encodeURIComponent(query);
   const response = await fetch(endpoint, {
     headers: {
-      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
-      'accept': 'text/html'
+      'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+      'accept': 'text/html,application/xhtml+xml',
+      'accept-language': 'es-PE,es;q=0.9,en;q=0.7'
     },
     signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok) throw new Error('El buscador respondió HTTP ' + response.status);
+  if (!response.ok) throw new Error('Google respondió HTTP ' + response.status);
   const html = await response.text();
-  const matches = [...html.matchAll(/<a\b(?=[^>]*class=["'][^"']*result__a)(?=[^>]*href=["']([^"']+)["'])[^>]*>([\s\S]*?)<\/a>/gi)];
-  const clean = value => decodeHtml(value.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim());
+  if (/unusual traffic|systems have detected|our systems have detected/i.test(html)) {
+    throw new Error('Google está solicitando una verificación temporal. Inténtalo más tarde.');
+  }
+
+  const clean = value => decodeHtml(value
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\\s+/g, ' ').trim());
   const results = [];
-  for (let index = 0; index < matches.length && results.length < 12; index++) {
-    const match = matches[index];
-    const nextIndex = matches[index + 1]?.index ?? html.length;
-    const segment = html.slice(match.index, nextIndex);
+  const pattern = /<a\\b[^>]*href=["']([^"'#]+)["'][^>]*>([\\s\\S]*?<h3\\b[\\s\\S]*?<\\/h3>[\\s\\S]*?)<\\/a>/gi;
+  for (const match of html.matchAll(pattern)) {
     const rawHref = decodeHtml(match[1]);
     let link;
     try {
-      const parsed = new URL(rawHref, 'https://duckduckgo.com');
-      link = parsed.searchParams.get('uddg') || rawHref;
-      link = new URL(link).href;
+      const parsed = new URL(rawHref, 'https://www.google.com');
+      if (parsed.hostname === 'www.google.com' || parsed.hostname === 'google.com') {
+        link = parsed.searchParams.get('q') || parsed.searchParams.get('url');
+      } else {
+        link = parsed.href;
+      }
+      if (!link || !/^https?:/i.test(link)) continue;
+      const target = new URL(link);
+      if (target.hostname.endsWith('google.com')) continue;
+      const titleMatch = match[2].match(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/i);
+      const title = titleMatch ? clean(titleMatch[1]) : '';
+      if (!title || results.some(item => item.url === target.href)) continue;
+      results.push({ title, url: target.href, snippet: '' });
+      if (results.length >= 10) break;
     } catch (_) { continue; }
-    if (!/^https?:$/.test(new URL(link).protocol)) continue;
-    const snippetMatch = segment.match(/<(?:a|div)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
-    results.push({
-      title: clean(match[2]) || link,
-      url: link,
-      snippet: snippetMatch ? clean(snippetMatch[1]) : ''
-    });
   }
   return results;
 }
@@ -67,7 +77,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.1.0' }));
+    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.2.0' }));
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {

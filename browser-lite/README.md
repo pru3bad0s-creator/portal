@@ -22,7 +22,7 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 ## Verificación
 
 - Página principal: `http://<IP-HOMEDROID>:<PUERTO>/`
-- Health check: `http://<IP-HOMEDROID>:<PUERTO>/healthz` (responde JSON con `ok: true`).
+- Health check: `http://<IP-HOMEDROID>:<PUERTO>/healthz` (responde JSON con `ok: true` y el estado de protección antimalware).
 - Logs: el proceso informa el puerto de escucha en stdout.
 
 ## Funciones

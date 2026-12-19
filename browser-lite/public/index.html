@@ -44,7 +44,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     </div>
   </section>
 </main>
-<footer class="status" id="status" role="status">Servicio listo · Las páginas se cargan directamente desde el sitio de destino.</footer>
+<footer class="status" id="status" role="status">Google integrado · Las búsquedas se muestran en esta pantalla.</footer>
 <script>
 (() => {
   const frame = document.getElementById('page');
@@ -78,7 +78,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     resultsPanel.hidden = false;
     resultsPanel.replaceChildren();
     const heading = document.createElement('h2');
-    heading.textContent = 'Resultados para: ' + term;
+    heading.textContent = 'Google · Resultados para: ' + term;
     const loading = document.createElement('p');
     loading.textContent = 'Buscando…';
     resultsPanel.append(heading, loading);
@@ -91,7 +91,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
       resultsPanel.replaceChildren(heading);
       if (!data.results.length) {
         const empty = document.createElement('p');
-        empty.textContent = 'No se encontraron resultados. Prueba con otras palabras.';
+        empty.textContent = 'Google no devolvió resultados para esta consulta. Prueba otra expresión.';
         resultsPanel.append(empty);
       }
       for (const item of data.results) {
@@ -113,7 +113,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
         card.append(title, url, snippet);
         resultsPanel.append(card);
       }
-      status.textContent = data.results.length + ' resultados · Se muestran dentro de HomeDroid Browser.';
+      status.textContent = data.results.length + ' resultados · Resultados de Google mostrados dentro de HomeDroid Browser.';
     } catch (error) {
       resultsPanel.replaceChildren(heading);
       const message = document.createElement('p');

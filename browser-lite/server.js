@@ -37,7 +37,44 @@ function cleanHtml(value) {
     .trim());
 }
 
-async function searchWeb(query) {
+async function searchBing(query) {
+  const endpoint = 'https://www.bing.com/search?format=rss&q=' + encodeURIComponent(query);
+  const response = await fetch(endpoint, {
+    headers: {
+      'user-agent': 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+      'accept': 'application/rss+xml,application/xml,text/xml;q=0.9,*/*;q=0.8',
+      'accept-language': 'es-PE,es;q=0.9,en;q=0.7'
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Bing HTTP ' + response.status);
+  const xml = await response.text();
+  const items = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)];
+  const results = [];
+  const tag = (block, name) => {
+    const match = block.match(new RegExp('<' + name + '(?:\\\\s[^>]*)?>([\\s\\S]*?)<\\\\/' + name + '>', 'i'));
+    if (!match) return '';
+    return match[1].replace(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/, '$1').trim();
+  };
+  for (const item of items) {
+    const block = item[1];
+    const title = cleanHtml(tag(block, 'title'));
+    const rawUrl = decodeHtml(tag(block, 'link'));
+    const url = rawUrl.trim();
+    const snippet = cleanHtml(tag(block, 'description'));
+    try {
+      const parsed = new URL(url);
+      if (!title || !['http:', 'https:'].includes(parsed.protocol)) continue;
+      if (results.some(result => result.url === parsed.href)) continue;
+      results.push({ title, url: parsed.href, snippet });
+      if (results.length >= 10) break;
+    } catch (_) {}
+  }
+  if (!results.length) throw new Error('Bing no devolvió resultados RSS válidos');
+  return results;
+}
+
+async function searchDuckDuckGo(query) {
   const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
   const response = await fetch(endpoint, {
     headers: {
@@ -45,48 +82,46 @@ async function searchWeb(query) {
       'accept': 'text/html,application/xhtml+xml',
       'accept-language': 'es-PE,es;q=0.9,en;q=0.7'
     },
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(12000)
   });
-
-  if (!response.ok) throw new Error('Proveedor de búsqueda HTTP ' + response.status);
+  if (!response.ok) throw new Error('DuckDuckGo HTTP ' + response.status);
   const html = await response.text();
   if (/anomaly-modal|bots use duckduckgo|select all squares/i.test(html)) {
-    throw new Error('El proveedor limitó temporalmente la consulta.');
+    throw new Error('DuckDuckGo limitó temporalmente la consulta');
   }
-
   const results = [];
-  const pattern = /<a\b(?=[^>]*class=["'][^"']*result__a)[^>]*>([\s\S]*?)<\/a>/gi;
-
+  const pattern = /<a\\b(?=[^>]*class=["'][^"']*result__a)[^>]*>([\\s\\S]*?)<\\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
     if (!hrefMatch) continue;
-
     try {
-      const rawHref = decodeHtml(hrefMatch[1]);
-      const parsedHref = new URL(rawHref, 'https://html.duckduckgo.com');
+      const parsedHref = new URL(decodeHtml(hrefMatch[1]), 'https://html.duckduckgo.com');
       const destination = parsedHref.searchParams.get('uddg') || parsedHref.href;
       const target = new URL(destination);
-
-      if (!['http:', 'https:'].includes(target.protocol)) continue;
-      if (/(^|\.)duckduckgo\.com$/i.test(target.hostname)) continue;
-
+      if (!['http:', 'https:'].includes(target.protocol) || /(^|\\.)duckduckgo\\.com$/i.test(target.hostname)) continue;
       const title = cleanHtml(match[1]);
       if (!title || results.some(item => item.url === target.href)) continue;
-
       const tail = html.slice(match.index + match[0].length, match.index + match[0].length + 3000);
-      const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-      results.push({
-        title,
-        url: target.href,
-        snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : ''
-      });
+      const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i);
+      results.push({ title, url: target.href, snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : '' });
       if (results.length >= 10) break;
-    } catch (_) {
-      // Ignora enlaces malformados del proveedor y conserva los demás resultados.
+    } catch (_) {}
+  }
+  if (!results.length) throw new Error('DuckDuckGo no devolvió resultados válidos');
+  return results;
+}
+
+async function searchWeb(query) {
+  const errors = [];
+  for (const provider of [searchBing, searchDuckDuckGo]) {
+    try {
+      return { results: await provider(query), provider: provider === searchBing ? 'Bing RSS' : 'DuckDuckGo' };
+    } catch (error) {
+      errors.push(error.message);
+      console.error('Search provider error:', error.message);
     }
   }
-
-  return results;
+  throw new Error(errors.join(' | '));
 }
 
 const server = http.createServer(async (req, res) => {
@@ -95,7 +130,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.3.0' }));
+    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.4.0' }));
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {
@@ -106,14 +141,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     try {
-      const results = await searchWeb(query);
+      const search = await searchWeb(query);
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(JSON.stringify({ query, results }));
+      return res.end(JSON.stringify({ query, results: search.results, provider: search.provider }));
     } catch (error) {
       console.error('Search error:', error.message);
       res.writeHead(502, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({
-        error: 'No se pudo consultar el buscador. Comprueba la conexión a Internet de HomeDroid e inténtalo nuevamente.'
+        error: 'No se pudo consultar Bing RSS ni DuckDuckGo desde HomeDroid. Detalle: ' + error.message + '. Verifica que el deployment tenga salida HTTPS (TCP 443) a Internet.'
       }));
     }
   }

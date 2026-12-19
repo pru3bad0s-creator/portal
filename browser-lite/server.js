@@ -147,11 +147,11 @@ async function refreshMalwareFeed() {
     if (!response.ok) throw new Error('URLhaus HTTP ' + response.status);
     const body = await response.text();
     const next = new Set();
-    for (const line of body.split(/\\r?\\n/)) {
+    for (const line of body.split(/\r?\n/)) {
       const value = line.trim();
       if (!value || value.startsWith('#')) continue;
-      const parts = value.split(/\\s+/);
-      const host = (parts.length > 1 ? parts[parts.length - 1] : parts[0]).toLowerCase().replace(/^\\*\\./, '');
+      const parts = value.split(/\s+/);
+      const host = (parts.length > 1 ? parts[parts.length - 1] : parts[0]).toLowerCase().replace(/^\*\./, '');
       if (host.includes('.') && !host.includes('/') && !host.includes(':')) next.add(host);
     }
     if (!next.size) throw new Error('El feed no contiene dominios válidos');
@@ -166,7 +166,7 @@ async function refreshMalwareFeed() {
 }
 
 function isBlockedHost(hostname) {
-  const host = hostname.toLowerCase().replace(/\\.$/, '');
+  const host = hostname.toLowerCase().replace(/\.$/, '');
   for (const badHost of blockedHosts) {
     if (host === badHost || host.endsWith('.' + badHost)) return true;
   }

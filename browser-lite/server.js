@@ -26,45 +26,45 @@ function decodeHtml(value) {
 }
 
 async function searchWeb(query) {
-  const endpoint = 'https://www.google.com/search?gbv=1&q=' + encodeURIComponent(query);
+  const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
   const response = await fetch(endpoint, {
     headers: {
-      'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
       'accept': 'text/html,application/xhtml+xml',
       'accept-language': 'es-PE,es;q=0.9,en;q=0.7'
     },
     signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok) throw new Error('Google respondió HTTP ' + response.status);
+  if (!response.ok) throw new Error('El proveedor de búsqueda respondió HTTP ' + response.status);
   const html = await response.text();
-  if (/unusual traffic|systems have detected|our systems have detected/i.test(html)) {
-    throw new Error('Google está solicitando una verificación temporal. Inténtalo más tarde.');
+  if (/anomaly-modal|bots use duckduckgo|select all squares/i.test(html)) {
+    throw new Error('El proveedor de búsqueda limitó temporalmente la consulta. Inténtalo más tarde.');
   }
 
   const clean = value => decodeHtml(value
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ').trim());
+    .replace(/\\s+/g, ' ').trim());
   const results = [];
-  const pattern = /<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?<h3\b[\s\S]*?<\/h3>[\s\S]*?)<\/a>/gi;
+  const pattern = /<a\\b(?=[^>]*class=["'][^"']*result__a)[^>]*>([\\s\\S]*?)<\\/a>/gi;
   for (const match of html.matchAll(pattern)) {
-    const rawHref = decodeHtml(match[1]);
+    const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
+    if (!hrefMatch) continue;
     let link;
     try {
-      const parsed = new URL(rawHref, 'https://www.google.com');
-      if (parsed.hostname === 'www.google.com' || parsed.hostname === 'google.com') {
-        link = parsed.searchParams.get('q') || parsed.searchParams.get('url');
-      } else {
-        link = parsed.href;
-      }
-      if (!link || !/^https?:/i.test(link)) continue;
+      const rawHref = decodeHtml(hrefMatch[1]);
+      const parsed = new URL(rawHref, 'https://html.duckduckgo.com');
+      link = parsed.searchParams.get('uddg') || parsed.href;
+      link = decodeURIComponent(link);
       const target = new URL(link);
-      if (target.hostname.endsWith('google.com')) continue;
-      const titleMatch = match[2].match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);
-      const title = titleMatch ? clean(titleMatch[1]) : '';
+      if (!/^https?:$/.test(target.protocol) || /(^|\\.)duckduckgo\\.com$/i.test(target.hostname)) continue;
+      const title = clean(match[1]);
       if (!title || results.some(item => item.url === target.href)) continue;
-      results.push({ title, url: target.href, snippet: '' });
+      const tail = html.slice(match.index + match[0].length, match.index + match[0].length + 2400);
+      const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i);
+      const snippet = snippetMatch ? clean(snippetMatch[1]) : '';
+      results.push({ title, url: target.href, snippet });
       if (results.length >= 10) break;
     } catch (_) { continue; }
   }

@@ -42,12 +42,12 @@ async function searchWeb(query) {
   }
 
   const clean = value => decodeHtml(value
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\\s+/g, ' ').trim());
+    .replace(/\s+/g, ' ').trim());
   const results = [];
-  const pattern = /<a\\b[^>]*href=["']([^"'#]+)["'][^>]*>([\\s\\S]*?<h3\\b[\\s\\S]*?<\\/h3>[\\s\\S]*?)<\\/a>/gi;
+  const pattern = /<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?<h3\b[\s\S]*?<\/h3>[\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     const rawHref = decodeHtml(match[1]);
     let link;
@@ -61,7 +61,7 @@ async function searchWeb(query) {
       if (!link || !/^https?:/i.test(link)) continue;
       const target = new URL(link);
       if (target.hostname.endsWith('google.com')) continue;
-      const titleMatch = match[2].match(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/i);
+      const titleMatch = match[2].match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);
       const title = titleMatch ? clean(titleMatch[1]) : '';
       if (!title || results.some(item => item.url === target.href)) continue;
       results.push({ title, url: target.href, snippet: '' });

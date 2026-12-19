@@ -36,7 +36,8 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 </header>
 <main class="stage">
   <iframe id="page" title="Página web" referrerpolicy="no-referrer" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-  <section class="results" id="results" hidden></section>\n  <section class="empty" id="welcome">
+  <section class="results" id="results" hidden></section>
+  <section class="empty" id="welcome">
     <div class="welcome">
       <h1>Tu navegador ligero</h1>
       <p>Introduce una dirección web para verla aquí o escribe palabras para buscar. Los resultados de búsqueda aparecen aquí mismo, sin salir del navegador.</p>
@@ -48,7 +49,8 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 (() => {
   const frame = document.getElementById('page');
   const input = document.getElementById('url');
-  const welcome = document.getElementById('welcome');\n  const resultsPanel = document.getElementById('results');
+  const welcome = document.getElementById('welcome');
+  const resultsPanel = document.getElementById('results');
   const status = document.getElementById('status');
   const back = document.getElementById('back');
   const forward = document.getElementById('forward');

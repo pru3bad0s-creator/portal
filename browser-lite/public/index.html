@@ -39,7 +39,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
   <section class="empty" id="welcome">
     <div class="welcome">
       <h1>Tu navegador ligero</h1>
-      <p>Introduce una dirección web o una búsqueda. Algunas páginas impiden mostrarse dentro de un marco; si ocurre, utiliza el botón ↗ para abrirla directamente en otra pestaña.</p>
+      <p>Introduce una dirección web para verla aquí o escribe palabras para buscar. Las búsquedas se abren en una pestaña nueva porque los buscadores bloquean la vista integrada.</p>
     </div>
   </section>
 </main>
@@ -64,7 +64,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
       return text;
     }
     if (/^[\w.-]+\.[a-z]{2,}([/:?#].*)?$/i.test(text) || /^localhost(:\d+)?([/].*)?$/i.test(text)) return 'https://' + text;
-    return 'https://www.google.com/search?q=' + encodeURIComponent(text);
+    return '';
   }
 
   function updateButtons() {
@@ -90,7 +90,18 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 
   document.getElementById('navform').addEventListener('submit', event => {
     event.preventDefault();
-    navigate(input.value);
+    const value = input.value.trim();
+    if (!value) return;
+    const target = normalize(value);
+    if (target) {
+      navigate(target);
+      return;
+    }
+    const searchUrl = 'https://www.google.com/search?q=' + encodeURIComponent(value);
+    const opened = window.open(searchUrl, '_blank');
+    status.textContent = opened
+      ? 'Búsqueda abierta en una pestaña nueva.'
+      : 'El navegador bloqueó la pestaña. Permite ventanas emergentes para realizar búsquedas.';
   });
   back.addEventListener('click', () => {
     if (position > 0) { position--; navigate(history[position], false); }

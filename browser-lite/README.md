@@ -11,10 +11,10 @@ En HomeDroid → Deployments → New deployment:
 | Source | Git |
 | Repository | `https://github.com/pru3bad0s-creator/portal.git` |
 | Branch | `main` |
-| Project directory | `browser-lite` |
+| Working directory (if the form offers it) | `browser-lite` |
 | Runtime | `Node.js` |
 | Build command | *(vacío)* |
-| Start command | `node server.js` |
+| Start command | `cd browser-lite && node server.js` (if working directory is repository root) |
 | Port | `$PORT` / puerto asignado por HomeDroid |
 
 Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como requiere el sistema de Deployments de HomeDroid.

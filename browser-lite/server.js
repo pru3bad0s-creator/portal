@@ -30,7 +30,13 @@ const server = http.createServer((req, res) => {
     return res.end('Method not allowed');
   }
 
-  let requested = pathname === '/' ? '/index.html' : decodeURIComponent(pathname);
+  let requested;
+  try {
+    requested = pathname === '/' ? '/index.html' : decodeURIComponent(pathname);
+  } catch (_) {
+    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('Bad request');
+  }
   const file = path.resolve(ROOT, '.' + requested);
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) {
     res.writeHead(403);

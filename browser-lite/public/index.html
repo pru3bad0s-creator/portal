@@ -16,7 +16,7 @@ button{background:#263746;color:var(--text);border:1px solid var(--line);border-
 button.primary{background:var(--accent);color:#08211d;border-color:var(--accent);font-weight:700}
 button:disabled{opacity:.4;cursor:not-allowed}.stage{position:relative;flex:1;min-height:0;background:#fff}
 iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:#fff;color:#253442}
-.empty[hidden]{display:none}.results{position:absolute;inset:0;overflow:auto;background:#fff;color:#172532;padding:18px 22px}.results[hidden]{display:none}.result{padding:14px 4px;border-bottom:1px solid #e2e8ed}.result a{color:#1458a6;font-size:18px;font-weight:600;text-decoration:none}.result a:active{text-decoration:underline}.result .url{font-size:12px;color:#28734f;margin:5px 0;overflow-wrap:anywhere}.result p{margin:5px 0;color:#536575;line-height:1.45}.results h2{font-size:20px;margin:4px 0 12px}.welcome{max-width:520px}.welcome h1{font-size:clamp(26px,5vw,42px);margin:0 0 12px}.welcome p{line-height:1.6;color:#536575}
+.empty[hidden]{display:none}.results{position:absolute;inset:0;overflow:auto;background:#fff;color:#172532;padding:18px 22px}.results[hidden]{display:none}.history-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid #e2e8ed}.history-item button{color:#172532;background:#eef3f6}.security-note{font-size:12px;color:#536575}.result{padding:14px 4px;border-bottom:1px solid #e2e8ed}.result a{color:#1458a6;font-size:18px;font-weight:600;text-decoration:none}.result a:active{text-decoration:underline}.result .url{font-size:12px;color:#28734f;margin:5px 0;overflow-wrap:anywhere}.result p{margin:5px 0;color:#536575;line-height:1.45}.results h2{font-size:20px;margin:4px 0 12px}.welcome{max-width:520px}.welcome h1{font-size:clamp(26px,5vw,42px);margin:0 0 12px}.welcome p{line-height:1.6;color:#536575}
 .status{font-size:12px;color:var(--muted);padding:6px 12px;background:var(--panel);border-top:1px solid var(--line)}
 @media(max-width:560px){.brand{width:100%}.toolbar{gap:6px}button{padding:9px 10px}.address{order:2;flex-basis:100%}}
 </style>
@@ -27,7 +27,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
   <button id="back" aria-label="Atrás" title="Atrás">‹</button>
   <button id="forward" aria-label="Adelante" title="Adelante">›</button>
   <button id="reload" aria-label="Recargar" title="Recargar">↻</button>
-  <button id="home" aria-label="Inicio" title="Inicio">⌂</button>
+  <button id="home" aria-label="Inicio" title="Inicio">⌂</button>\n  <button id="historyBtn" title="Historial">Historial</button>
   <form class="address" id="navform">
     <input id="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="Escribe una dirección o busca en la web" aria-label="Dirección web">
     <button class="primary" type="submit">Ir</button>
@@ -36,7 +36,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 </header>
 <main class="stage">
   <iframe id="page" title="Página web" referrerpolicy="no-referrer" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-  <section class="results" id="results" hidden></section>
+  <section class="results" id="results" hidden></section>\n  <section class="results" id="historyPanel" hidden></section>
   <section class="empty" id="welcome">
     <div class="welcome">
       <h1>Tu navegador ligero</h1>
@@ -50,7 +50,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
   const frame = document.getElementById('page');
   const input = document.getElementById('url');
   const welcome = document.getElementById('welcome');
-  const resultsPanel = document.getElementById('results');
+  const resultsPanel = document.getElementById('results');\n  const historyPanel = document.getElementById('historyPanel');\n  const HISTORY_KEY = 'homedroid-browser-history-v1';\n  const MAX_HISTORY = 200;\n  let savedHistory = loadHistory();
   const status = document.getElementById('status');
   const back = document.getElementById('back');
   const forward = document.getElementById('forward');
@@ -123,12 +123,71 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     }
   }
 
+  function loadHistory() {
+    try {
+      const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(value) ? value.filter(item => item && typeof item.url === 'string').slice(0, MAX_HISTORY) : [];
+    } catch (_) { return []; }
+  }
+
+  function saveHistoryEntry(url) {
+    savedHistory = [{ url, visitedAt: new Date().toISOString() }, ...savedHistory.filter(item => item.url !== url)].slice(0, MAX_HISTORY);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(savedHistory)); } catch (_) {}
+  }
+
+  function showHistory() {
+    frame.removeAttribute('src');
+    current = '';
+    welcome.hidden = true;
+    resultsPanel.hidden = true;
+    historyPanel.hidden = false;
+    historyPanel.replaceChildren();
+    const heading = document.createElement('h2');
+    heading.textContent = 'Historial de navegación';
+    const note = document.createElement('p');
+    note.className = 'security-note';
+    note.textContent = 'Guardado localmente en este navegador/dispositivo (máximo 200 direcciones).';
+    const clear = document.createElement('button');
+    clear.textContent = 'Borrar historial';
+    clear.addEventListener('click', () => {
+      savedHistory = [];
+      try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
+      showHistory();
+    });
+    historyPanel.append(heading, note, clear);
+    if (!savedHistory.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Todavía no hay páginas guardadas.';
+      historyPanel.append(empty);
+    }
+    for (const item of savedHistory) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.textContent = item.url;
+      link.addEventListener('click', event => { event.preventDefault(); historyPanel.hidden = true; navigate(item.url); });
+      const date = document.createElement('small');
+      date.textContent = new Date(item.visitedAt).toLocaleString();
+      row.append(link, date);
+      historyPanel.append(row);
+    }
+    status.textContent = savedHistory.length + ' entradas guardadas en el historial local.';
+  }
+
+  async function checkUrlSafety(url) {
+    const response = await fetch('/api/check-url?url=' + encodeURIComponent(url), { cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok || data.blocked) throw new Error(data.reason || 'URL bloqueada por protección de seguridad.');
+    return data;
+  }
+
   function updateButtons() {
     back.disabled = position <= 0;
     forward.disabled = position >= history.length - 1;
   }
 
-  function navigate(value, add = true) {
+  async function navigate(value, add = true) {
     const target = normalize(value);
     if (!target) { status.textContent = 'Dirección no válida. Solo se permiten direcciones HTTP y HTTPS.'; return; }
     current = target;
@@ -153,7 +212,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     if (target) navigate(target);
     else searchWeb(value);
   });
-  back.addEventListener('click', () => {
+  document.getElementById('historyBtn').addEventListener('click', showHistory);\n  back.addEventListener('click', () => {
     if (position > 0) { position--; navigate(history[position], false); }
   });
   forward.addEventListener('click', () => {
@@ -163,7 +222,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     if (current) frame.src = current;
   });
   document.getElementById('home').addEventListener('click', () => {
-    current = ''; input.value = ''; frame.removeAttribute('src'); resultsPanel.hidden = true; welcome.hidden = false;
+    current = ''; input.value = ''; frame.removeAttribute('src'); resultsPanel.hidden = true; historyPanel.hidden = true; welcome.hidden = false;
     status.textContent = 'Inicio';
   });
   document.getElementById('open').addEventListener('click', () => {

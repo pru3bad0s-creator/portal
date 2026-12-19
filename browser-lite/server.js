@@ -110,11 +110,33 @@ async function searchDuckDuckGo(query) {
   return results;
 }
 
+async function searchWikipedia(query) {
+  const endpoint = 'https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch='
+    + encodeURIComponent(query) + '&srlimit=10&format=json&utf8=1';
+  const response = await fetch(endpoint, {
+    headers: {
+      'user-agent': 'HomeDroidBrowser/1.5 (integrated web search)',
+      'accept': 'application/json'
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Wikipedia API HTTP ' + response.status);
+  const data = await response.json();
+  const items = data && data.query && Array.isArray(data.query.search) ? data.query.search : [];
+  const results = items.map(item => ({
+    title: cleanHtml(item.title || ''),
+    url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent((item.title || '').replace(/ /g, '_')),
+    snippet: cleanHtml(item.snippet || '')
+  })).filter(item => item.title);
+  if (!results.length) throw new Error('Wikipedia no devolvió resultados');
+  return results;
+}
+
 async function searchWeb(query) {
   const errors = [];
-  for (const provider of [searchBing, searchDuckDuckGo]) {
+  for (const provider of [searchBing, searchDuckDuckGo, searchWikipedia]) {
     try {
-      return { results: await provider(query), provider: provider === searchBing ? 'Bing RSS' : 'DuckDuckGo' };
+      return { results: await provider(query), provider: provider === searchBing ? 'Bing RSS' : provider === searchDuckDuckGo ? 'DuckDuckGo' : 'Wikipedia' };
     } catch (error) {
       errors.push(error.message);
       console.error('Search provider error:', error.message);
@@ -129,7 +151,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.4.0' }));
+    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.5.0' }));
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {
@@ -147,7 +169,7 @@ const server = http.createServer(async (req, res) => {
       console.error('Search error:', error.message);
       res.writeHead(502, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({
-        error: 'No se pudo consultar Bing RSS ni DuckDuckGo desde HomeDroid. Detalle: ' + error.message + '. Verifica que el deployment tenga salida HTTPS (TCP 443) a Internet.'
+        error: 'No se pudo conectar con los proveedores de búsqueda desde el servidor HomeDroid. Detalle: ' + error.message + '. Verifica DNS y salida HTTPS (TCP 443) desde el dispositivo.'
       }));
     }
   }

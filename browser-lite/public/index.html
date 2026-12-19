@@ -16,7 +16,7 @@ button{background:#263746;color:var(--text);border:1px solid var(--line);border-
 button.primary{background:var(--accent);color:#08211d;border-color:var(--accent);font-weight:700}
 button:disabled{opacity:.4;cursor:not-allowed}.stage{position:relative;flex:1;min-height:0;background:#fff}
 iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:#fff;color:#253442}
-.empty[hidden]{display:none}.welcome{max-width:520px}.welcome h1{font-size:clamp(26px,5vw,42px);margin:0 0 12px}.welcome p{line-height:1.6;color:#536575}
+.empty[hidden]{display:none}.results{position:absolute;inset:0;overflow:auto;background:#fff;color:#172532;padding:18px 22px}.results[hidden]{display:none}.result{padding:14px 4px;border-bottom:1px solid #e2e8ed}.result a{color:#1458a6;font-size:18px;font-weight:600;text-decoration:none}.result a:active{text-decoration:underline}.result .url{font-size:12px;color:#28734f;margin:5px 0;overflow-wrap:anywhere}.result p{margin:5px 0;color:#536575;line-height:1.45}.results h2{font-size:20px;margin:4px 0 12px}.welcome{max-width:520px}.welcome h1{font-size:clamp(26px,5vw,42px);margin:0 0 12px}.welcome p{line-height:1.6;color:#536575}
 .status{font-size:12px;color:var(--muted);padding:6px 12px;background:var(--panel);border-top:1px solid var(--line)}
 @media(max-width:560px){.brand{width:100%}.toolbar{gap:6px}button{padding:9px 10px}.address{order:2;flex-basis:100%}}
 </style>
@@ -36,7 +36,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 </header>
 <main class="stage">
   <iframe id="page" title="Página web" referrerpolicy="no-referrer" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-  <section class="empty" id="welcome">
+  <section class="results" id="results" hidden></section>\n  <section class="empty" id="welcome">
     <div class="welcome">
       <h1>Tu navegador ligero</h1>
       <p>Introduce una dirección web para verla aquí o escribe palabras para buscar. Las búsquedas se abren en una pestaña nueva porque los buscadores bloquean la vista integrada.</p>
@@ -48,7 +48,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
 (() => {
   const frame = document.getElementById('page');
   const input = document.getElementById('url');
-  const welcome = document.getElementById('welcome');
+  const welcome = document.getElementById('welcome');\n  const resultsPanel = document.getElementById('results');
   const status = document.getElementById('status');
   const back = document.getElementById('back');
   const forward = document.getElementById('forward');
@@ -65,6 +65,60 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     }
     if (/^[\w.-]+\.[a-z]{2,}([/:?#].*)?$/i.test(text) || /^localhost(:\d+)?([/].*)?$/i.test(text)) return 'https://' + text;
     return '';
+  }
+
+  async function searchWeb(query) {
+    const term = query.trim();
+    if (!term) return;
+    current = '';
+    frame.removeAttribute('src');
+    welcome.hidden = true;
+    resultsPanel.hidden = false;
+    resultsPanel.replaceChildren();
+    const heading = document.createElement('h2');
+    heading.textContent = 'Resultados para: ' + term;
+    const loading = document.createElement('p');
+    loading.textContent = 'Buscando…';
+    resultsPanel.append(heading, loading);
+    input.value = term;
+    status.textContent = 'Buscando ' + term;
+    try {
+      const response = await fetch('/api/search?q=' + encodeURIComponent(term), { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo realizar la búsqueda.');
+      resultsPanel.replaceChildren(heading);
+      if (!data.results.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No se encontraron resultados. Prueba con otras palabras.';
+        resultsPanel.append(empty);
+      }
+      for (const item of data.results) {
+        const card = document.createElement('article');
+        card.className = 'result';
+        const title = document.createElement('a');
+        title.href = item.url;
+        title.textContent = item.title || item.url;
+        title.addEventListener('click', event => {
+          event.preventDefault();
+          resultsPanel.hidden = true;
+          navigate(item.url);
+        });
+        const url = document.createElement('div');
+        url.className = 'url';
+        url.textContent = item.url;
+        const snippet = document.createElement('p');
+        snippet.textContent = item.snippet || '';
+        card.append(title, url, snippet);
+        resultsPanel.append(card);
+      }
+      status.textContent = data.results.length + ' resultados · Se muestran dentro de HomeDroid Browser.';
+    } catch (error) {
+      resultsPanel.replaceChildren(heading);
+      const message = document.createElement('p');
+      message.textContent = error.message;
+      resultsPanel.append(message);
+      status.textContent = 'Error en la búsqueda';
+    }
   }
 
   function updateButtons() {

@@ -132,6 +132,47 @@ async function searchWikipedia(query) {
   return results;
 }
 
+const MALWARE_FEED_URL = 'https://urlhaus.abuse.ch/downloads/hostfile/';
+const MALWARE_REFRESH_MS = 6 * 60 * 60 * 1000;
+let blockedHosts = new Set();
+let malwareFeedUpdatedAt = 0;
+let malwareFeedAvailable = false;
+
+async function refreshMalwareFeed() {
+  try {
+    const response = await fetch(MALWARE_FEED_URL, {
+      headers: { 'user-agent': 'HomeDroidBrowser/1.6 (URLhaus threat feed)' },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error('URLhaus HTTP ' + response.status);
+    const body = await response.text();
+    const next = new Set();
+    for (const line of body.split(/\\r?\\n/)) {
+      const value = line.trim();
+      if (!value || value.startsWith('#')) continue;
+      const parts = value.split(/\\s+/);
+      const host = (parts.length > 1 ? parts[parts.length - 1] : parts[0]).toLowerCase().replace(/^\\*\\./, '');
+      if (host.includes('.') && !host.includes('/') && !host.includes(':')) next.add(host);
+    }
+    if (!next.size) throw new Error('El feed no contiene dominios válidos');
+    blockedHosts = next;
+    malwareFeedUpdatedAt = Date.now();
+    malwareFeedAvailable = true;
+    console.log('URLhaus threat feed loaded:', blockedHosts.size, 'hosts');
+  } catch (error) {
+    malwareFeedAvailable = false;
+    console.error('URLhaus feed unavailable:', error.message);
+  }
+}
+
+function isBlockedHost(hostname) {
+  const host = hostname.toLowerCase().replace(/\\.$/, '');
+  for (const badHost of blockedHosts) {
+    if (host === badHost || host.endsWith('.' + badHost)) return true;
+  }
+  return false;
+}
+
 async function searchWeb(query) {
   const errors = [];
   for (const provider of [searchBing, searchDuckDuckGo, searchWikipedia]) {
@@ -149,9 +190,32 @@ const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, 'http://localhost');
   const pathname = requestUrl.pathname;
 
+  if (req.method === 'GET' && pathname === '/api/check-url') {
+    const raw = requestUrl.searchParams.get('url') || '';
+    let target;
+    try {
+      target = new URL(raw);
+      if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Solo se permiten HTTP y HTTPS.');
+    } catch (error) {
+      res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ safe: false, blocked: true, reason: error.message || 'URL no válida.' }));
+    }
+    if (isBlockedHost(target.hostname)) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ safe: false, blocked: true, reason: 'El dominio figura en el feed de amenazas URLhaus.' }));
+    }
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify({
+      safe: true,
+      blocked: false,
+      protection: malwareFeedAvailable ? 'active' : 'unavailable',
+      checkedAt: malwareFeedUpdatedAt || null
+    }));
+  }
+
   if (req.method === 'GET' && pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.5.0' }));
+    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.6.0', malwareProtection: malwareFeedAvailable ? 'active' : 'unavailable', blockedHosts: blockedHosts.size }));
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {
@@ -209,6 +273,9 @@ const server = http.createServer(async (req, res) => {
     res.end(body);
   });
 });
+
+refreshMalwareFeed();
+setInterval(refreshMalwareFeed, MALWARE_REFRESH_MS).unref();
 
 server.listen(PORT, HOST, () => {
   console.log(`HomeDroid Browser listening on http://${HOST}:${PORT}`);

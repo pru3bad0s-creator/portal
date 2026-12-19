@@ -17,12 +17,67 @@ const TYPES = {
   '.ico': 'image/x-icon'
 };
 
-const server = http.createServer((req, res) => {
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+function decodeHtml(value) {
+  return value
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+async function searchWeb(query) {
+  const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
+  const response = await fetch(endpoint, {
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; HomeDroidBrowser/1.0)', 'accept': 'text/html' },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('El buscador respondió HTTP ' + response.status);
+  const html = await response.text();
+  const results = [];
+  const blocks = html.match(/<div class="result[^"]*">[\s\S]*?<\/div>\s*(?=<div class="result|$)/g) || [];
+  for (const block of blocks) {
+    const anchor = block.match(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!anchor) continue;
+    let link;
+    try {
+      const raw = decodeHtml(anchor[1]);
+      const parsed = new URL(raw, 'https://duckduckgo.com');
+      link = parsed.searchParams.get('uddg') || raw;
+      link = new URL(link).href;
+    } catch (_) { continue; }
+    if (!/^https?:/.test(link)) continue;
+    const snippetMatch = block.match(/<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<div[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i);
+    const clean = value => decodeHtml(value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+    results.push({ title: clean(anchor[2]), url: link, snippet: snippetMatch ? clean(snippetMatch[1] || snippetMatch[2] || '') : '' });
+    if (results.length >= 12) break;
+  }
+  return results;
+}
+
+const server = http.createServer(async (req, res) => {
+  const requestUrl = new URL(req.url, 'http://localhost');
+  const pathname = requestUrl.pathname;
 
   if (req.method === 'GET' && pathname === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.0.0' }));
+    return res.end(JSON.stringify({ ok: true, service: 'homedroid-browser', version: '1.1.0' }));
+  }
+
+  if (req.method === 'GET' && pathname === '/api/search') {
+    const query = (requestUrl.searchParams.get('q') || '').trim().slice(0, 200);
+    if (!query) {
+      res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ error: 'Escribe algo para buscar.' }));
+    }
+    try {
+      const results = await searchWeb(query);
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ query, results }));
+    } catch (error) {
+      console.error('Search error:', error.message);
+      res.writeHead(502, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ error: 'No se pudo consultar el buscador. Comprueba la conexión de HomeDroid e inténtalo de nuevo.' }));
+    }
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {

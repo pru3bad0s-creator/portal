@@ -49,18 +49,17 @@ async function searchBing(query) {
   });
   if (!response.ok) throw new Error('Bing HTTP ' + response.status);
   const xml = await response.text();
-  const items = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)];
+  const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)];
   const results = [];
   const tag = (block, name) => {
-    const match = block.match(new RegExp('<' + name + '(?:\\\\s[^>]*)?>([\\s\\S]*?)<\\\\/' + name + '>', 'i'));
+    const match = block.match(new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + name + '>', 'i'));
     if (!match) return '';
-    return match[1].replace(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/, '$1').trim();
+    return match[1].replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, '$1').trim();
   };
   for (const item of items) {
     const block = item[1];
     const title = cleanHtml(tag(block, 'title'));
-    const rawUrl = decodeHtml(tag(block, 'link'));
-    const url = rawUrl.trim();
+    const url = decodeHtml(tag(block, 'link')).trim();
     const snippet = cleanHtml(tag(block, 'description'));
     try {
       const parsed = new URL(url);
@@ -90,7 +89,7 @@ async function searchDuckDuckGo(query) {
     throw new Error('DuckDuckGo limitó temporalmente la consulta');
   }
   const results = [];
-  const pattern = /<a\\b(?=[^>]*class=["'][^"']*result__a)[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const pattern = /<a\b(?=[^>]*class=["'][^"']*result__a)[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
     if (!hrefMatch) continue;
@@ -98,11 +97,11 @@ async function searchDuckDuckGo(query) {
       const parsedHref = new URL(decodeHtml(hrefMatch[1]), 'https://html.duckduckgo.com');
       const destination = parsedHref.searchParams.get('uddg') || parsedHref.href;
       const target = new URL(destination);
-      if (!['http:', 'https:'].includes(target.protocol) || /(^|\\.)duckduckgo\\.com$/i.test(target.hostname)) continue;
+      if (!['http:', 'https:'].includes(target.protocol) || /(^|\.)duckduckgo\.com$/i.test(target.hostname)) continue;
       const title = cleanHtml(match[1]);
       if (!title || results.some(item => item.url === target.href)) continue;
       const tail = html.slice(match.index + match[0].length, match.index + match[0].length + 3000);
-      const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i);
+      const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
       results.push({ title, url: target.href, snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : '' });
       if (results.length >= 10) break;
     } catch (_) {}

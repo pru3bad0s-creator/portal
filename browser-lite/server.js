@@ -36,7 +36,7 @@ async function searchWeb(query) {
   });
   if (!response.ok) throw new Error('El buscador respondió HTTP ' + response.status);
   const html = await response.text();
-  const matches = [...html.matchAll(/<a\\b(?=[^>]*class=["'][^"']*result__a)(?=[^>]*href=["']([^"']+)["'])[^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const matches = [...html.matchAll(/<a\b(?=[^>]*class=["'][^"']*result__a)(?=[^>]*href=["']([^"']+)["'])[^>]*>([\s\S]*?)<\/a>/gi)];
   const clean = value => decodeHtml(value.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim());
   const results = [];
   for (let index = 0; index < matches.length && results.length < 12; index++) {
@@ -51,7 +51,7 @@ async function searchWeb(query) {
       link = new URL(link).href;
     } catch (_) { continue; }
     if (!/^https?:$/.test(new URL(link).protocol)) continue;
-    const snippetMatch = segment.match(/<(?:a|div)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+    const snippetMatch = segment.match(/<(?:a|div)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
     results.push({
       title: clean(match[2]) || link,
       url: link,

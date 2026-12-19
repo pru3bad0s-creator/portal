@@ -56,7 +56,7 @@ async function searchWeb(query) {
       const rawHref = decodeHtml(hrefMatch[1]);
       const parsed = new URL(rawHref, 'https://html.duckduckgo.com');
       link = parsed.searchParams.get('uddg') || parsed.href;
-      link = decodeURIComponent(link);
+      // URLSearchParams ya decodifica el parámetro uddg; no volver a decodificar la URL destino.
       const target = new URL(link);
       if (!/^https?:$/.test(target.protocol) || /(^|\\.)duckduckgo\\.com$/i.test(target.hostname)) continue;
       const title = clean(match[1]);

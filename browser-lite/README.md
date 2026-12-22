@@ -47,3 +47,10 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 ## Límites técnicos
 
 El servicio es una interfaz web de navegación basada en un `iframe`; los sitios se cargan y ejecutan en el motor del navegador cliente. Se habilitaron permisos HTML5 habituales (autoplay, medios cifrados, pantalla completa y picture-in-picture), pero esto no sustituye un motor Chromium propio. Un sitio puede impedir por diseño su inserción mediante `X-Frame-Options` o CSP `frame-ancestors`; ningún atributo del iframe puede anular esas políticas. En esos casos debe abrirse con **↗ Abrir en otra pestaña** o **Abrir página completa**. SENAMHI presenta contenido de pronóstico y paneles insertados; la vista exterior puede cargar mientras sus marcos internos siguen sujetos a las políticas del propio portal y de sus proveedores. Para garantizar compatibilidad equivalente a Chrome con cualquier web dinámica, el cliente tendría que usar un WebView/Chromium nativo en Android, no un iframe dentro de esta interfaz web.
+
+
+## Cliente Android con motor Chromium
+
+El servicio Node anterior sigue siendo una interfaz web ligera basada en iframe. Para sitios dinámicos que dependen de marcos anidados, almacenamiento web o APIs del motor Chromium, el repositorio incorpora el cliente Android nativo en `android-webview/`. Este módulo usa Android System WebView (motor Chromium actualizado por el sistema), con JavaScript, DOM Storage, cookies de terceros, reproducción multimedia HTML5, navegación y selector móvil/escritorio. No empaqueta Chromium dentro del servicio Node ni reemplaza su despliegue HomeDroid: se compila como APK independiente desde Android Studio o mediante el workflow **Build Android Chromium WebView** de GitHub Actions.
+
+El pronóstico de SENAMHI contiene paneles meteorológicos insertados (iframes) y recursos externos. El WebView nativo ofrece un entorno más completo que el iframe del portal, aunque el contenido de terceros y las políticas del propio SENAMHI siguen dependiendo de sus servidores y del WebView instalado en el dispositivo.

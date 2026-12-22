@@ -2,9 +2,9 @@
 
 Este módulo es el cliente Android nativo para páginas que el navegador web ligero no puede mostrar dentro de un `iframe`. Utiliza `android.webkit.WebView`, cuyo motor Chromium lo proporciona el componente Android System WebView/Chrome instalado y actualizado en el dispositivo; **no descarga ni empaqueta un Chromium completo dentro del APK**.
 
-## Compilar
+## Integración y validación del código fuente
 
-Requisitos: Android Studio/Android SDK 35 y JDK 17. Abrir esta carpeta como proyecto Gradle y ejecutar `:app:assembleDebug` o `:app:assembleRelease`. El APK queda en `app/build/outputs/apk/`.
+Requisitos: Android Studio/Android SDK 35 y JDK 17. Abrir esta carpeta como módulo Android/Gradle dentro del proyecto anfitrión que vaya a ejecutar el navegador nativo. Para validar el código Java sin generar un APK, ejecutar `:app:compileDebugJavaWithJavac` (también es lo que realiza el workflow de GitHub Actions). Este repositorio no publica ni entrega APK como parte de este cambio.
 
 ## Incluye
 

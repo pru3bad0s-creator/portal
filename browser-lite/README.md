@@ -31,8 +31,11 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 - La protección antimalware es una capa de reputación de dominios conocidos, no sustituye un antivirus, DNS seguro ni la protección del sistema operativo.
 
 
-- Barra de direcciones y búsqueda web.\n- Iframe con permisos explícitos para autoplay, vídeo/audio cifrado, pantalla completa, picture-in-picture y geolocalización; historial actualizado al completar la carga.\n- Aviso de espera prolongada y acceso directo para abrir el sitio en el navegador completo.
-- Atrás, adelante, recargar, inicio y abrir en otra pestaña.
+- Barra de direcciones y búsqueda web con agregación de Bing, DuckDuckGo y Wikipedia; deduplicación y paginación por páginas.
+- Vista móvil simulada (390 × 844 aprox.) y vista escritorio adaptable.
+- Iframe con permisos HTML5 habituales y aviso tras 12 segundos de espera, con opción de abrir la página completa.
+- Aviso de espera prolongada y acceso directo para abrir el sitio en el navegador completo.
+- Atrás, adelante, recargar, inicio, historial y abrir en otra pestaña.
 - Interfaz adaptable a móvil, tablet y Android TV; controles utilizables con teclado/control remoto.
 - Servidor Node.js sin paquetes externos; archivos estáticos servidos desde `public/`.
 

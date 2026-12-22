@@ -240,8 +240,15 @@ iframe{width:100%;height:100%;border:0;background:white}.frame-warning{position:
     if (current) window.open(current, '_blank', 'noopener,noreferrer');
   });
   frame.addEventListener('load', () => {
-    if (current) status.textContent = 'Página cargada · Si el sitio bloquea la vista integrada, pulsa ↗.';
+    clearTimeout(navigationTimer);
+    if (current) {
+      loadedAt = Date.now();
+      saveHistoryEntry(current);
+      status.textContent = 'Contenido recibido · La ejecución HTML5/JavaScript depende del navegador del dispositivo y de las políticas del sitio.';
+    }
   });
+  document.getElementById('openExternal').addEventListener('click', () => { if (current) window.open(current, '_blank', 'noopener,noreferrer'); });
+  document.getElementById('dismissWarning').addEventListener('click', () => { frameWarning.hidden = true; });
   input.addEventListener('keydown', event => {
     if (event.key === 'Escape') input.blur();
   });

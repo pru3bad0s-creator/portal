@@ -66,11 +66,43 @@ async function searchBing(query, page = 1) {
       if (!title || !['http:', 'https:'].includes(parsed.protocol)) continue;
       if (results.some(result => result.url === parsed.href)) continue;
       results.push({ title, url: parsed.href, snippet });
-      if (results.length >= 10) break;
+      if (results.length >= 20) break;
     } catch (_) {}
   }
-  if (!results.length) throw new Error('Bing no devolvió resultados RSS válidos');
-  return results;
+  if (results.length < 5) {
+    try {
+      const htmlResponse = await fetch('https://www.bing.com/search?q=' + encodeURIComponent(query) + '&count=20&first=' + (((page - 1) * 20) + 1), {
+        headers: {
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+          'accept': 'text/html,application/xhtml+xml',
+          'accept-language': 'es-PE,es;q=0.9,en;q=0.7'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (htmlResponse.ok) {
+        const html = await htmlResponse.text();
+        const blocks = [...html.matchAll(/<li\\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\\s\\S]*?)<\\/li>/gi)];
+        for (const match of blocks) {
+          const block = match[1];
+          const link = block.match(/<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+          if (!link) continue;
+          try {
+            const parsed = new URL(decodeHtml(link[1]));
+            if (!['http:', 'https:'].includes(parsed.protocol)) continue;
+            const title = cleanHtml(link[2]);
+            const snippetMatch = block.match(/<p[^>]*>([\\s\\S]*?)<\\/p>/i);
+            if (title && !results.some(item => item.url === parsed.href)) {
+              results.push({ title, url: parsed.href, snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : '' });
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (error) {
+      console.error('Bing HTML fallback error:', error.message);
+    }
+  }
+  if (!results.length) throw new Error('Bing no devolvió resultados RSS ni HTML válidos');
+  return results.slice(0, 20);
 }
 
 async function searchDuckDuckGo(query, page = 1) {
@@ -112,7 +144,7 @@ async function searchDuckDuckGo(query, page = 1) {
 
 async function searchWikipedia(query, page = 1) {
   const endpoint = 'https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch='
-    + encodeURIComponent(query) + '&srlimit=10&sroffset=' + ((page - 1) * 10) + '&format=json&utf8=1';
+    + encodeURIComponent(query) + '&srlimit=20&sroffset=' + ((page - 1) * 20) + '&format=json&utf8=1';
   const response = await fetch(endpoint, {
     headers: {
       'user-agent': 'HomeDroidBrowser/1.5 (integrated web search)',
@@ -188,7 +220,7 @@ async function searchWeb(query, page = 1) {
     } else { errors.push(providers[index][0] + ': ' + outcome.reason.message); console.error('Search provider error:', errors[errors.length - 1]); }
   }
   if (!results.length) throw new Error(errors.join(' | ') || 'Ningún proveedor devolvió resultados.');
-  return { results, providers: used, hasMore: results.length >= 10 };
+  return { results, providers: used, hasMore: settled.some(outcome => outcome.status === 'fulfilled' && outcome.value.length >= 10), pageSize: results.length };
 }
 
 const server = http.createServer(async (req, res) => {

@@ -81,16 +81,16 @@ async function searchBing(query, page = 1) {
       });
       if (htmlResponse.ok) {
         const html = await htmlResponse.text();
-        const blocks = [...html.matchAll(/<li\\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\\s\\S]*?)<\\/li>/gi)];
+        const blocks = [...html.matchAll(/<li\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\s\S]*?)<\/li>/gi)];
         for (const match of blocks) {
           const block = match[1];
-          const link = block.match(/<h2[^>]*>\\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
+          const link = block.match(/<h2[^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
           if (!link) continue;
           try {
             const parsed = new URL(decodeHtml(link[1]));
             if (!['http:', 'https:'].includes(parsed.protocol)) continue;
             const title = cleanHtml(link[2]);
-            const snippetMatch = block.match(/<p[^>]*>([\\s\\S]*?)<\\/p>/i);
+            const snippetMatch = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
             if (title && !results.some(item => item.url === parsed.href)) {
               results.push({ title, url: parsed.href, snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : '' });
             }

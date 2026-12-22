@@ -14,8 +14,8 @@ input{width:100%;min-width:0;background:#101820;color:var(--text);border:1px sol
 input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{background:#263746;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 13px;font:inherit;cursor:pointer;min-width:42px}
 button.primary{background:var(--accent);color:#08211d;border-color:var(--accent);font-weight:700}
-button:disabled{opacity:.4;cursor:not-allowed}.stage{position:relative;flex:1;min-height:0;background:#fff}
-iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:#fff;color:#253442}
+button:disabled{opacity:.4;cursor:not-allowed}.stage{position:relative;flex:1;min-height:0;background:#dce3e8;overflow:auto}.stage.mobile-view iframe{display:block;width:min(390px,100%);height:min(844px,calc(100% - 24px));min-height:560px;margin:12px auto;border:8px solid #263746;border-radius:24px;box-shadow:0 8px 28px #0003}
+iframe{width:100%;height:100%;border:0;background:white}.frame-warning{position:absolute;z-index:2;left:12px;right:12px;bottom:12px;padding:14px;border:1px solid #d6a84c;border-radius:12px;background:#fff8e8;color:#382b12;box-shadow:0 4px 18px #0002}.frame-warning[hidden]{display:none}.frame-warning button{margin:8px 8px 0 0;background:#263746;color:white}.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:#fff;color:#253442}
 .empty[hidden]{display:none}.results{position:absolute;inset:0;overflow:auto;background:#fff;color:#172532;padding:18px 22px}.results[hidden]{display:none}.history-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid #e2e8ed}.history-item button{color:#172532;background:#eef3f6}.security-note{font-size:12px;color:#536575}.result{padding:14px 4px;border-bottom:1px solid #e2e8ed}.result a{color:#1458a6;font-size:18px;font-weight:600;text-decoration:none}.result a:active{text-decoration:underline}.result .url{font-size:12px;color:#28734f;margin:5px 0;overflow-wrap:anywhere}.result p{margin:5px 0;color:#536575;line-height:1.45}.results h2{font-size:20px;margin:4px 0 12px}.welcome{max-width:520px}.welcome h1{font-size:clamp(26px,5vw,42px);margin:0 0 12px}.welcome p{line-height:1.6;color:#536575}
 .status{font-size:12px;color:var(--muted);padding:6px 12px;background:var(--panel);border-top:1px solid var(--line)}
 @media(max-width:560px){.brand{width:100%}.toolbar{gap:6px}button{padding:9px 10px}.address{order:2;flex-basis:100%}}
@@ -29,14 +29,16 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
   <button id="reload" aria-label="Recargar" title="Recargar">↻</button>
   <button id="home" aria-label="Inicio" title="Inicio">⌂</button>
   <button id="historyBtn" title="Historial">Historial</button>
+  <button id="viewMode" type="button" aria-pressed="false" title="Cambiar entre vista móvil y escritorio">Vista móvil</button>
   <form class="address" id="navform">
     <input id="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="Escribe una dirección o busca en la web" aria-label="Dirección web">
     <button class="primary" type="submit">Ir</button>
   </form>
-  <button id="open" title="Abrir en otra pestaña">↗</button>
+  <button id="open" title="Abrir la página completa fuera del navegador integrado">Abrir completa ↗</button>
 </header>
 <main class="stage">
-  <iframe id="page" title="Página web" referrerpolicy="no-referrer" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+  <iframe id="page" title="Página web" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>
+  <aside class="frame-warning" id="frameWarning" hidden role="status"><strong>No se puede mostrar esta página aquí.</strong><br><span id="frameWarningText">El sitio puede bloquear la vista integrada o requerir funciones del navegador que no están disponibles.</span><br><button id="openExternal" type="button">Abrir página completa</button><button id="dismissWarning" type="button">Cerrar aviso</button></aside>
   <section class="results" id="results" hidden></section>
   <section class="results" id="historyPanel" hidden></section>
   <section class="empty" id="welcome">
@@ -54,6 +56,12 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
   const welcome = document.getElementById('welcome');
   const resultsPanel = document.getElementById('results');
   const historyPanel = document.getElementById('historyPanel');
+  const frameWarning = document.getElementById('frameWarning');
+  const stage = document.querySelector('.stage');
+  const viewMode = document.getElementById('viewMode');
+  let navigationTimer = null;
+  let activeQuery = '';
+  let searchBusy = false;
   const HISTORY_KEY = 'homedroid-browser-history-v1';
   const MAX_HISTORY = 200;
   let savedHistory = loadHistory();
@@ -75,27 +83,32 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     return '';
   }
 
-  async function searchWeb(query) {
+  async function searchWeb(query, page = 1, append = false) {
     const term = query.trim();
-    if (!term) return;
+    if (!term || searchBusy) return;
+    searchBusy = true;
+    activeQuery = term;
     current = '';
     frame.removeAttribute('src');
     welcome.hidden = true;
     resultsPanel.hidden = false;
-    resultsPanel.replaceChildren();
+    if (!append) resultsPanel.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Resultados para: ' + term;
+    if (!append) resultsPanel.append(heading);
     const loading = document.createElement('p');
-    loading.textContent = 'Buscando…';
-    resultsPanel.append(heading, loading);
+    loading.textContent = 'Buscando página ' + page + '…';
+    loading.id = 'searchLoading';
+    resultsPanel.append(loading);
     input.value = term;
     status.textContent = 'Buscando ' + term;
     try {
-      const response = await fetch('/api/search?q=' + encodeURIComponent(term), { cache: 'no-store' });
+      const response = await fetch('/api/search?q=' + encodeURIComponent(term) + '&page=' + page, { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo realizar la búsqueda.');
-      resultsPanel.replaceChildren(heading);
-      if (!data.results.length) {
+      const oldLoading = document.getElementById('searchLoading');
+      if (oldLoading) oldLoading.remove();
+      if (!data.results.length && !append) {
         const empty = document.createElement('p');
         empty.textContent = 'No se encontraron resultados para esta consulta. Prueba con otras palabras.';
         resultsPanel.append(empty);
@@ -119,14 +132,22 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
         card.append(title, url, snippet);
         resultsPanel.append(card);
       }
-      status.textContent = data.results.length + ' resultados · Fuente: ' + (data.provider || 'buscador') + ' · Mostrados dentro de HomeDroid Browser.';
+      const pager = document.createElement('div');
+      pager.className = 'search-pager';
+      pager.style.cssText = 'display:flex;gap:10px;justify-content:space-between;padding:16px 0';
+      if (page > 1) { const prev = document.createElement('button'); prev.textContent = '← Anteriores'; prev.addEventListener('click', () => searchWeb(activeQuery, page - 1, false)); pager.append(prev); }
+      if (data.hasMore) { const more = document.createElement('button'); more.textContent = 'Ver más resultados →'; more.addEventListener('click', () => searchWeb(activeQuery, page + 1, true)); pager.append(more); }
+      const oldPager = resultsPanel.querySelector('.search-pager'); if (oldPager) oldPager.remove();
+      if (pager.childElementCount) resultsPanel.append(pager);
+      const providerNote = data.providerErrors && data.providerErrors.length ? ' · Fuentes no disponibles: ' + data.providerErrors.join(' / ') : '';
+      status.textContent = data.results.length + ' resultados mostrados en esta página · Fuentes activas: ' + (data.providers || []).join(', ') + providerNote + (data.hasMore ? ' · Hay más resultados disponibles.' : ' · No hay más páginas reportadas por los proveedores.');
     } catch (error) {
       resultsPanel.replaceChildren(heading);
       const message = document.createElement('p');
       message.textContent = error.message;
       resultsPanel.append(message);
       status.textContent = 'Error en la búsqueda';
-    }
+    } finally { searchBusy = false; }
   }
 
   function loadHistory() {
@@ -200,6 +221,17 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     input.value = target;
     welcome.hidden = true;
     resultsPanel.hidden = true;
+    historyPanel.hidden = true;
+    frameWarning.hidden = true;
+    clearTimeout(navigationTimer);
+    status.textContent = 'Cargando ' + target;
+    navigationTimer = setTimeout(() => {
+      if (current === target) {
+        frameWarning.hidden = false;
+        document.getElementById('frameWarningText').textContent = 'La página tarda demasiado o bloquea la vista integrada. Prueba abrirla completa en el navegador del dispositivo.';
+        status.textContent = 'Carga demorada o bloqueada por el sitio';
+      }
+    }, 12000);
     frame.src = target;
     if (add) {
       history = history.slice(0, position + 1);
@@ -216,7 +248,7 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     if (!value) return;
     const target = normalize(value);
     if (target) navigate(target);
-    else searchWeb(value);
+    else searchWeb(value, 1, false);
   });
   document.getElementById('historyBtn').addEventListener('click', showHistory);
   back.addEventListener('click', () => {
@@ -229,14 +261,35 @@ iframe{width:100%;height:100%;border:0;background:white}.empty{position:absolute
     if (current) frame.src = current;
   });
   document.getElementById('home').addEventListener('click', () => {
-    current = ''; input.value = ''; frame.removeAttribute('src'); resultsPanel.hidden = true; historyPanel.hidden = true; welcome.hidden = false;
+    current = ''; clearTimeout(navigationTimer); frameWarning.hidden = true; input.value = ''; frame.removeAttribute('src'); resultsPanel.hidden = true; historyPanel.hidden = true; welcome.hidden = false;
     status.textContent = 'Inicio';
   });
   document.getElementById('open').addEventListener('click', () => {
     if (current) window.open(current, '_blank', 'noopener,noreferrer');
   });
   frame.addEventListener('load', () => {
-    if (current) status.textContent = 'Página cargada · Si el sitio bloquea la vista integrada, pulsa ↗.';
+    clearTimeout(navigationTimer);
+    if (current) {
+      frameWarning.hidden = true;
+      saveHistoryEntry(current);
+      let host = ''; try { host = new URL(current).hostname; } catch (_) {}
+      if (host === 'senamhi.gob.pe' || host.endsWith('.senamhi.gob.pe')) {
+        frameWarning.hidden = false;
+        document.getElementById('frameWarningText').textContent = 'SENAMHI incorpora paneles meteorológicos interactivos mediante marcos y recursos externos. Si los mapas, gráficos o datos quedan en blanco, usa “Abrir página completa” para cargar el portal directamente en el navegador del dispositivo.';
+        status.textContent = 'Portal SENAMHI recibido · Los paneles internos pueden requerir apertura completa.';
+      } else {
+        status.textContent = 'Página recibida · Si faltan gráficos o contenido dinámico, el sitio puede bloquear recursos incrustados.';
+      }
+    }
+  });
+  document.getElementById('openExternal').addEventListener('click', () => { if (current) window.open(current, '_blank', 'noopener,noreferrer'); });
+  document.getElementById('dismissWarning').addEventListener('click', () => { frameWarning.hidden = true; });
+  viewMode.addEventListener('click', () => {
+    const mobile = !stage.classList.contains('mobile-view');
+    stage.classList.toggle('mobile-view', mobile);
+    viewMode.textContent = mobile ? 'Vista escritorio' : 'Vista móvil';
+    viewMode.setAttribute('aria-pressed', String(mobile));
+    status.textContent = mobile ? 'Vista móvil simulada (390 × 844 aprox.).' : 'Vista escritorio adaptable al tamaño disponible.';
   });
   input.addEventListener('keydown', event => {
     if (event.key === 'Escape') input.blur();

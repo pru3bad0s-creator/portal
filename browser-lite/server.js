@@ -38,7 +38,7 @@ function cleanHtml(value) {
 }
 
 async function searchBing(query, page = 1) {
-  const endpoint = 'https://www.bing.com/search?format=rss&first=' + (((page - 1) * 10) + 1) + '&q=' + encodeURIComponent(query);
+  const endpoint = 'https://www.bing.com/search?format=rss&first=' + (((page - 1) * 20) + 1) + '&q=' + encodeURIComponent(query);
   const response = await fetch(endpoint, {
     headers: {
       'user-agent': 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
@@ -69,7 +69,7 @@ async function searchBing(query, page = 1) {
       if (results.length >= 20) break;
     } catch (_) {}
   }
-  if (results.length < 5) {
+  if (results.length < 20) {
     try {
       const htmlResponse = await fetch('https://www.bing.com/search?q=' + encodeURIComponent(query) + '&count=20&first=' + (((page - 1) * 20) + 1), {
         headers: {
@@ -135,7 +135,7 @@ async function searchDuckDuckGo(query, page = 1) {
       const tail = html.slice(match.index + match[0].length, match.index + match[0].length + 3000);
       const snippetMatch = tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
       results.push({ title, url: target.href, snippet: snippetMatch ? cleanHtml(snippetMatch[1]) : '' });
-      if (results.length >= 10) break;
+      if (results.length >= 20) break;
     } catch (_) {}
   }
   if (!results.length) throw new Error('DuckDuckGo no devolvió resultados válidos');
@@ -220,7 +220,7 @@ async function searchWeb(query, page = 1) {
     } else { errors.push(providers[index][0] + ': ' + outcome.reason.message); console.error('Search provider error:', errors[errors.length - 1]); }
   }
   if (!results.length) throw new Error(errors.join(' | ') || 'Ningún proveedor devolvió resultados.');
-  return { results, providers: used, hasMore: page < 20 && settled.some(outcome => outcome.status === 'fulfilled' && outcome.value.length >= 10), pageSize: results.length };
+  return { results, providers: used, hasMore: page < 20 && settled.some(outcome => outcome.status === 'fulfilled' && outcome.value.length >= 20), pageSize: results.length, totalProviders: used.length, providerErrors: errors };
 }
 
 const server = http.createServer(async (req, res) => {

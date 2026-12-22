@@ -1,6 +1,6 @@
 # HomeDroid Browser Service
 
-Servicio web ligero para desplegar desde **HomeDroid → Deployments**. Sustituye el proyecto Android anterior: no genera APK, no instala Chromium y no necesita Docker, root ni dependencias npm externas.
+Servicio web ligero para desplegar desde **HomeDroid → Deployments**. Sustituye el proyecto Android anterior: no genera APK para el servicio web ni necesita Docker, root o dependencias npm externas. El proyecto también incluye el código fuente de un cliente Android nativo basado en Android System WebView (Chromium).
 
 ## Crear el Deployment
 
@@ -51,6 +51,6 @@ El servicio es una interfaz web de navegación basada en un `iframe`; los sitios
 
 ## Cliente Android con motor Chromium
 
-El servicio Node anterior sigue siendo una interfaz web ligera basada en iframe. Para sitios dinámicos que dependen de marcos anidados, almacenamiento web o APIs del motor Chromium, el repositorio incorpora el cliente Android nativo en `android-webview/`. Este módulo usa Android System WebView (motor Chromium actualizado por el sistema), con JavaScript, DOM Storage, cookies de terceros, reproducción multimedia HTML5, navegación y selector móvil/escritorio. No empaqueta Chromium dentro del servicio Node ni reemplaza su despliegue HomeDroid: se compila como APK independiente desde Android Studio o mediante el workflow **Build Android Chromium WebView** de GitHub Actions.
+El servicio Node mantiene el modo iframe como compatibilidad web. Para una navegación completa en Android, el mismo repositorio incluye el módulo fuente `android-webview/`, que utiliza Android System WebView (motor Chromium actualizado por el sistema), JavaScript, DOM Storage, cookies de terceros, medios HTML5, navegación y cambio real de user-agent entre móvil y escritorio. Este módulo es código fuente del proyecto; no se entrega ni se incorpora un APK al servicio Node. Debe integrarse/ejecutarse como cliente Android para que la navegación use el motor Chromium nativo. El workflow **Validate Android WebView source** comprueba la compilación Java sin publicar un APK.
 
 El pronóstico de SENAMHI contiene paneles meteorológicos insertados (iframes) y recursos externos. El WebView nativo ofrece un entorno más completo que el iframe del portal, aunque el contenido de terceros y las políticas del propio SENAMHI siguen dependiendo de sus servidores y del WebView instalado en el dispositivo.

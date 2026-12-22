@@ -106,7 +106,7 @@ async function searchBing(query, page = 1) {
 }
 
 async function searchDuckDuckGo(query, page = 1) {
-  const endpoint = 'https://html.duckduckgo.com/html/?s=' + ((page - 1) * 30) + '&q=' + encodeURIComponent(query);
+  const endpoint = 'https://html.duckduckgo.com/html/?s=' + ((page - 1) * 20) + '&q=' + encodeURIComponent(query);
   const response = await fetch(endpoint, {
     headers: {
       'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
@@ -220,7 +220,7 @@ async function searchWeb(query, page = 1) {
     } else { errors.push(providers[index][0] + ': ' + outcome.reason.message); console.error('Search provider error:', errors[errors.length - 1]); }
   }
   if (!results.length) throw new Error(errors.join(' | ') || 'Ningún proveedor devolvió resultados.');
-  return { results, providers: used, hasMore: settled.some(outcome => outcome.status === 'fulfilled' && outcome.value.length >= 10), pageSize: results.length };
+  return { results, providers: used, hasMore: page < 20 && settled.some(outcome => outcome.status === 'fulfilled' && outcome.value.length >= 10), pageSize: results.length };
 }
 
 const server = http.createServer(async (req, res) => {

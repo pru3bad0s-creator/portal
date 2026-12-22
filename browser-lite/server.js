@@ -266,7 +266,7 @@ const server = http.createServer(async (req, res) => {
       const page = Math.max(1, Math.min(20, Number.parseInt(requestUrl.searchParams.get('page') || '1', 10) || 1));
       const search = await searchWeb(query, page);
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(JSON.stringify({ query, page, results: search.results, providers: search.providers, hasMore: search.hasMore }));
+      return res.end(JSON.stringify({ query, page, results: search.results, providers: search.providers, providerErrors: search.providerErrors, totalProviders: search.totalProviders, pageSize: search.pageSize, hasMore: search.hasMore }));
     } catch (error) {
       console.error('Search error:', error.message);
       res.writeHead(502, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

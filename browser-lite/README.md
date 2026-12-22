@@ -31,9 +31,9 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 - La protección antimalware es una capa de reputación de dominios conocidos, no sustituye un antivirus, DNS seguro ni la protección del sistema operativo.
 
 
-- Barra de direcciones y búsqueda web con agregación de Bing, DuckDuckGo y Wikipedia; deduplicación y paginación por páginas.
-- Vista móvil simulada (390 × 844 aprox.) y vista escritorio adaptable.
-- Iframe con permisos HTML5 habituales y aviso tras 12 segundos de espera, con opción de abrir la página completa.
+- Barra de direcciones y búsqueda web con agregación de Bing, DuckDuckGo y Wikipedia; fallback de Bing HTML si RSS devuelve pocos elementos, deduplicación y paginación (hasta 20 resultados por proveedor y página, sujeto a disponibilidad de cada motor).
+- Botón para alternar entre vista móvil simulada (390 × 844 aprox.) y vista escritorio adaptable; no modifica el user-agent del navegador.
+- Iframe con permisos multimedia/pantalla completa y aviso tras 12 segundos de espera, con opción de abrir la página completa. En páginas SENAMHI se muestra además un aviso por sus paneles meteorológicos anidados/interactivos.
 - Aviso de espera prolongada y acceso directo para abrir el sitio en el navegador completo.
 - Atrás, adelante, recargar, inicio, historial y abrir en otra pestaña.
 - Interfaz adaptable a móvil, tablet y Android TV; controles utilizables con teclado/control remoto.
@@ -46,4 +46,4 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 
 ## Límites técnicos
 
-El servicio es una interfaz web de navegación basada en un `iframe`; los sitios se cargan y ejecutan en el motor del navegador cliente. Se habilitaron permisos HTML5 habituales (autoplay, medios cifrados, pantalla completa y picture-in-picture), pero esto no sustituye un motor Chromium propio. Un sitio puede impedir por diseño su inserción mediante `X-Frame-Options` o CSP `frame-ancestors`; ningún atributo del iframe puede anular esas políticas. En esos casos debe abrirse con **↗ Abrir en otra pestaña** o **Abrir página completa**. Para garantizar compatibilidad equivalente a Chrome con cualquier web dinámica, el cliente tendría que usar un WebView/Chromium nativo en Android, no un iframe dentro de esta interfaz web.
+El servicio es una interfaz web de navegación basada en un `iframe`; los sitios se cargan y ejecutan en el motor del navegador cliente. Se habilitaron permisos HTML5 habituales (autoplay, medios cifrados, pantalla completa y picture-in-picture), pero esto no sustituye un motor Chromium propio. Un sitio puede impedir por diseño su inserción mediante `X-Frame-Options` o CSP `frame-ancestors`; ningún atributo del iframe puede anular esas políticas. En esos casos debe abrirse con **↗ Abrir en otra pestaña** o **Abrir página completa**. SENAMHI presenta contenido de pronóstico y paneles insertados; la vista exterior puede cargar mientras sus marcos internos siguen sujetos a las políticas del propio portal y de sus proveedores. Para garantizar compatibilidad equivalente a Chrome con cualquier web dinámica, el cliente tendría que usar un WebView/Chromium nativo en Android, no un iframe dentro de esta interfaz web.

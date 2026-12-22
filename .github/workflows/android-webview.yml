@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android-webview/**'
+      - 'browser-lite/**'
       - '.github/workflows/android-webview.yml'
 jobs:
   build:
@@ -17,6 +18,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Check Node.js server syntax
+        run: node --check browser-lite/server.js
+      - name: Check browser interface JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('browser-lite/public/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error('No inline JavaScript found');
+          for (const script of scripts) new Function(script[1]);
+          console.log('Inline JavaScript syntax: OK');
+          NODE
       - name: Compile Android WebView Java sources
         working-directory: android-webview
         run: gradle :app:compileDebugJavaWithJavac

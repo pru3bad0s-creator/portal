@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private EditText address;
     private TextView status;
     private boolean desktop = false;
-    private String mobileAgent;
+    private String mobileAgent;\n    private static final String DESKTOP_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         back.setOnClickListener(v -> { if (web.canGoBack()) web.goBack(); });
         forward.setOnClickListener(v -> { if (web.canGoForward()) web.goForward(); });
         reload.setOnClickListener(v -> web.reload());
-        mode.setOnClickListener(v -> { desktop = !desktop; WebSettings settings = web.getSettings(); settings.setUserAgentString(desktop ? mobileAgent.replace("Mobile", "Desktop").replace("Android", "X11; Linux x86_64") : mobileAgent); settings.setUseWideViewPort(true); settings.setLoadWithOverviewMode(desktop); mode.setText(desktop ? "Móvil" : "Escritorio"); web.reload(); });
+        mode.setOnClickListener(v -> { desktop = !desktop; WebSettings settings = web.getSettings(); settings.setUserAgentString(desktop ? DESKTOP_AGENT : mobileAgent); settings.setUseWideViewPort(true); settings.setLoadWithOverviewMode(desktop); mode.setText(desktop ? "Móvil" : "Escritorio"); web.reload(); });
         if (state != null) web.restoreState(state); else web.loadUrl("https://www.senamhi.gob.pe/?p=pronostico-lima");
     }
 

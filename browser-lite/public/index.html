@@ -36,7 +36,8 @@ iframe{width:100%;height:100%;border:0;background:white}.frame-warning{position:
   <button id="open" title="Abrir en otra pestaña">↗</button>
 </header>
 <main class="stage">
-  <iframe id="page" title="Página web" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>\n  <aside class="frame-warning" id="frameWarning" hidden role="status"><strong>No se puede mostrar esta página aquí.</strong><br><span id="frameWarningText">El sitio puede bloquear la vista integrada o requerir funciones del navegador que no están disponibles.</span><br><button id="openExternal" type="button">Abrir página completa</button><button id="dismissWarning" type="button">Cerrar aviso</button></aside>
+  <iframe id="page" title="Página web" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>
+  <aside class="frame-warning" id="frameWarning" hidden role="status"><strong>No se puede mostrar esta página aquí.</strong><br><span id="frameWarningText">El sitio puede bloquear la vista integrada o requerir funciones del navegador que no están disponibles.</span><br><button id="openExternal" type="button">Abrir página completa</button><button id="dismissWarning" type="button">Cerrar aviso</button></aside>
   <section class="results" id="results" hidden></section>
   <section class="results" id="historyPanel" hidden></section>
   <section class="empty" id="welcome">
@@ -53,7 +54,10 @@ iframe{width:100%;height:100%;border:0;background:white}.frame-warning{position:
   const input = document.getElementById('url');
   const welcome = document.getElementById('welcome');
   const resultsPanel = document.getElementById('results');
-  const historyPanel = document.getElementById('historyPanel');\n  const frameWarning = document.getElementById('frameWarning');\n  let navigationTimer = null;\n  let loadedAt = 0;
+  const historyPanel = document.getElementById('historyPanel');
+  const frameWarning = document.getElementById('frameWarning');
+  let navigationTimer = null;
+  let loadedAt = 0;
   const HISTORY_KEY = 'homedroid-browser-history-v1';
   const MAX_HISTORY = 200;
   let savedHistory = loadHistory();

@@ -1,0 +1,26 @@
+name: Build Android Chromium WebView
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-webview/**'
+      - '.github/workflows/android-webview.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        working-directory: android-webview
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homedroid-chromium-webview-debug-apk
+          path: android-webview/app/build/outputs/apk/debug/*.apk

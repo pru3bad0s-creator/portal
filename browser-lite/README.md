@@ -31,7 +31,7 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 - La protección antimalware es una capa de reputación de dominios conocidos, no sustituye un antivirus, DNS seguro ni la protección del sistema operativo.
 
 
-- Barra de direcciones y búsqueda web.
+- Barra de direcciones y búsqueda web.\n- Iframe con permisos explícitos para autoplay, vídeo/audio cifrado, pantalla completa, picture-in-picture y geolocalización; historial actualizado al completar la carga.\n- Aviso de espera prolongada y acceso directo para abrir el sitio en el navegador completo.
 - Atrás, adelante, recargar, inicio y abrir en otra pestaña.
 - Interfaz adaptable a móvil, tablet y Android TV; controles utilizables con teclado/control remoto.
 - Servidor Node.js sin paquetes externos; archivos estáticos servidos desde `public/`.
@@ -43,4 +43,4 @@ Guarda y pulsa **Deploy / Start**. El proceso escucha en `0.0.0.0:$PORT`, como r
 
 ## Límites técnicos
 
-El servicio es una interfaz web de navegación basada en un `iframe`; los sitios se cargan desde el navegador cliente. Algunos sitios bloquean la visualización integrada mediante políticas `X-Frame-Options` o CSP. Para esos sitios, usa **↗ Abrir en otra pestaña**. No es un proxy web ni incorpora un motor Chromium propio. El consumo depende del navegador del dispositivo cliente.
+El servicio es una interfaz web de navegación basada en un `iframe`; los sitios se cargan y ejecutan en el motor del navegador cliente. Se habilitaron permisos HTML5 habituales (autoplay, medios cifrados, pantalla completa y picture-in-picture), pero esto no sustituye un motor Chromium propio. Un sitio puede impedir por diseño su inserción mediante `X-Frame-Options` o CSP `frame-ancestors`; ningún atributo del iframe puede anular esas políticas. En esos casos debe abrirse con **↗ Abrir en otra pestaña** o **Abrir página completa**. Para garantizar compatibilidad equivalente a Chrome con cualquier web dinámica, el cliente tendría que usar un WebView/Chromium nativo en Android, no un iframe dentro de esta interfaz web.
